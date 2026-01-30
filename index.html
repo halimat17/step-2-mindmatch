@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Memory Game - Card Matching</title>
+    <link rel="stylesheet" href="./style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="icon" type="image/x-icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎮</text></svg>">
+</head>
+<body>
+    <div class="container">
+        <header class="game-header">
+            <h1 class="game-title">Memory Match Game</h1>
+            <p class="game-subtitle">Find matching pairs of cards</p>
+        </header>
+
+        <main class="game-container">
+            <div class="game-info">
+                <div class="stats-container">
+                    <div class="stat">
+                        <span class="stat-label">Moves:</span>
+                        <span class="stat-value" id="moves">0</span>
+                    </div>
+                    <div class="stat">
+                        <span class="stat-label">Time:</span>
+                        <span class="stat-value" id="timer">00:00</span>
+                    </div>
+                    <div class="stat">
+                        <span class="stat-label">Matches:</span>
+                        <span class="stat-value" id="matches">0</span>
+                    </div>
+                </div>
+                
+                <button class="btn" id="restartBtn">
+                    <i class="fas fa-redo"></i> Restart Game
+                </button>
+            </div>
+
+            <div class="game-board" id="gameBoard">
+                <!-- Cards will be dynamically added here -->
+            </div>
+
+            <div class="game-over" id="gameOver">
+                <div class="game-over-content">
+                    <h2>🎉 Congratulations! 🎉</h2>
+                    <p>You've matched all the cards!</p>
+                    <div class="final-stats">
+                        <div class="final-stat">
+                            <span class="final-label">Time:</span>
+                            <span class="final-value" id="finalTime">00:00</span>
+                        </div>
+                        <div class="final-stat">
+                            <span class="final-label">Moves:</span>
+                            <span class="final-value" id="finalMoves">0</span>
+                        </div>
+                        <div class="final-stat">
+                            <span class="final-label">Score:</span>
+                            <span class="final-value" id="finalScore">0</span>
+                        </div>
+                    </div>
+                    <button class="btn play-again" id="playAgainBtn">
+                        <i class="fas fa-play-circle"></i> Play Again
+                    </button>
+                </div>
+            </div>
+        </main>
+
+        <footer class="game-footer">
+            <p>Memory Game - Flip cards to find matching pairs</p>
+            <p class="instructions">Click on cards to flip them. Find all matching pairs to win!</p>
+        </footer>
+    </div>
+
+    <script src="./script.js"></script>
+</body>
+</html>
