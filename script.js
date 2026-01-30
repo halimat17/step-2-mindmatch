@@ -1,115 +1,250 @@
-// Memory Game - Phase 2: Card Flipping and Matching
+// Memory Game: MindMatch
 document.addEventListener('DOMContentLoaded', function() {
     // DOM Elements
+    const startScreen = document.getElementById('startScreen');
+    const gameScreen = document.getElementById('gameScreen');
+    const winScreen = document.getElementById('winScreen');
+    const startGameBtn = document.getElementById('startGameBtn');
+    const backBtn = document.getElementById('backBtn');
     const gameBoard = document.getElementById('gameBoard');
-    const movesEl = document.getElementById('moves');
     const timerEl = document.getElementById('timer');
-    const matchesEl = document.getElementById('matches');
+    const movesEl = document.getElementById('moves');
+    const scoreEl = document.getElementById('score');
+    const starsEl = document.getElementById('stars');
+    const progressText = document.getElementById('progressText');
+    const progressFill = document.getElementById('progressFill');
+    const gameMessage = document.getElementById('gameMessage');
+    const messageTitle = document.getElementById('messageTitle');
+    const messageText = document.getElementById('messageText');
+    const resumeBtn = document.getElementById('resumeBtn');
+    const pauseBtn = document.getElementById('pauseBtn');
     const restartBtn = document.getElementById('restartBtn');
-    const gameOver = document.getElementById('gameOver');
     const playAgainBtn = document.getElementById('playAgainBtn');
-    const finalTime = document.getElementById('finalTime');
-    const finalMoves = document.getElementById('finalMoves');
-    const finalScore = document.getElementById('finalScore');
+    const newGameBtn = document.getElementById('newGameBtn');
+    const shareBtn = document.getElementById('shareBtn');
+    const currentTheme = document.getElementById('currentTheme');
+    const winTime = document.getElementById('winTime');
+    const winMoves = document.getElementById('winMoves');
+    const winStars = document.getElementById('winStars');
+    const winScore = document.getElementById('winScore');
+    const winMessage = document.getElementById('winMessage');
+    const bestScoreNotification = document.getElementById('bestScoreNotification');
+    
+    // Audio elements
+    const flipSound = document.getElementById('flipSound');
+    const matchSound = document.getElementById('matchSound');
+    const mismatchSound = document.getElementById('mismatchSound');
+    const winSound = document.getElementById('winSound');
     
     // Game state variables
-    const gameState = {
+    let gameState = {
+        difficulty: 'easy',
+        theme: 'animals',
         cards: [],
         flippedCards: [],
         matchedPairs: 0,
         moves: 0,
         time: 0,
         timerInterval: null,
+        isPaused: false,
         canFlip: true,
-        totalPairs: 8,
-        gameStarted: false,
-        firstCard: null,
-        secondCard: null,
-        lockBoard: false
+        totalPairs: 8
     };
     
-    // Card symbols (emoji set) - Increased variety
-    const cardSymbols = [
-        '🐶', '🐱', '🐭', '🐹', '🐰', '🦊', '🐻', '🐼',
-        '🐨', '🐯', '🦁', '🐮', '🐷', '🐸', '🐵', '🐔',
-        '🐧', '🐦', '🐤', '🦆', '🦅', '🦉', '🦇', '🐺',
-        '🐗', '🐴', '🦄', '🐝', '🪱', '🐛', '🦋', '🐌'
-    ];
-    
-    // Audio elements for game sounds
-    const audio = {
-        flip: new Audio('https://assets.mixkit.co/sfx/preview/mixkit-card-flip-914.mp3'),
-        match: new Audio('https://assets.mixkit.co/sfx/preview/mixkit-winning-chimes-2015.mp3'),
-        mismatch: new Audio('https://assets.mixkit.co/sfx/preview/mixkit-wrong-answer-fail-notification-946.mp3'),
-        win: new Audio('https://assets.mixkit.co/sfx/preview/mixkit-winning-trumpet-2018.mp3')
+    // Difficulty settings
+    const difficultySettings = {
+        easy: { rows: 4, cols: 4, pairs: 8, timeBonus: 1000, moveBonus: 50, multiplier: 1 },
+        medium: { rows: 4, cols: 5, pairs: 10, timeBonus: 1500, moveBonus: 60, multiplier: 1.5 },
+        hard: { rows: 5, cols: 6, pairs: 15, timeBonus: 2000, moveBonus: 70, multiplier: 2 }
     };
     
-    // Initialize audio volume
-    Object.values(audio).forEach(sound => {
-        sound.volume = 0.3;
-        sound.preload = 'auto';
-    });
+    // Theme icons
+    const themeIcons = {
+        animals: ['🐶', '🐱', '🐭', '🐹', '🐰', '🦊', '🐻', '🐼', '🐨', '🐯', '🦁', '🐮', '🐷', '🐸', '🐵'],
+        space: ['🚀', '🛸', '🌎', '🌕', '⭐', '🌌', '☄️', '🪐', '👽', '🛰️', '🌠', '🔭', '🪐', '🌙', '🌟'],
+        fruits: ['🍎', '🍌', '🍇', '🍓', '🍉', '🍊', '🍑', '🍍', '🥭', '🍒', '🍈', '🍋', '🥝', '🍅', '🫐'],
+        emoji: ['😀', '😂', '🥰', '😎', '🤩', '😜', '🤪', '😇', '🥳', '😋', '🤓', '😴', '🤗', '🤔', '🙄']
+    };
+    
+    // Theme names for display
+    const themeNames = {
+        animals: 'Animals',
+        space: 'Space',
+        fruits: 'Fruits',
+        emoji: 'Emoji'
+    };
+    
+    // Theme icons for display
+    const themeDisplayIcons = {
+        animals: 'fas fa-paw',
+        space: 'fas fa-rocket',
+        fruits: 'fas fa-apple-alt',
+        emoji: 'fas fa-smile'
+    };
     
     // Initialize the game
     function init() {
-        createCards();
-        renderGameBoard();
+        // Load best scores
+        loadBestScores();
+        
+        // Set up event listeners
         setupEventListeners();
-        updateGameStatus('Ready to play! Click any card to start.');
+        
+        // Set active difficulty and theme buttons
+        setActiveButtons();
     }
     
-    // Create cards with random symbols
-    function createCards() {
+    // Set up event listeners
+    function setupEventListeners() {
+        // Start game button
+        startGameBtn.addEventListener('click', startGame);
+        
+        // Difficulty buttons
+        document.querySelectorAll('.difficulty-btn').forEach(btn => {
+            btn.addEventListener('click', function() {
+                document.querySelectorAll('.difficulty-btn').forEach(b => b.classList.remove('active'));
+                this.classList.add('active');
+                gameState.difficulty = this.dataset.difficulty;
+            });
+        });
+        
+        // Theme buttons
+        document.querySelectorAll('.theme-btn').forEach(btn => {
+            btn.addEventListener('click', function() {
+                document.querySelectorAll('.theme-btn').forEach(b => b.classList.remove('active'));
+                this.classList.add('active');
+                gameState.theme = this.dataset.theme;
+            });
+        });
+        
+        // Back button
+        backBtn.addEventListener('click', goToStartScreen);
+        
+        // Game control buttons
+        pauseBtn.addEventListener('click', togglePause);
+        restartBtn.addEventListener('click', restartGame);
+        resumeBtn.addEventListener('click', resumeGame);
+        
+        // Win screen buttons
+        playAgainBtn.addEventListener('click', playAgain);
+        newGameBtn.addEventListener('click', goToStartScreen);
+        shareBtn.addEventListener('click', shareScore);
+        
+        // Keyboard shortcuts
+        document.addEventListener('keydown', handleKeyboardShortcuts);
+    }
+    
+    // Set active buttons based on current game state
+    function setActiveButtons() {
+        // Set active difficulty button
+        document.querySelectorAll('.difficulty-btn').forEach(btn => {
+            if (btn.dataset.difficulty === gameState.difficulty) {
+                btn.classList.add('active');
+            } else {
+                btn.classList.remove('active');
+            }
+        });
+        
+        // Set active theme button
+        document.querySelectorAll('.theme-btn').forEach(btn => {
+            if (btn.dataset.theme === gameState.theme) {
+                btn.classList.add('active');
+            } else {
+                btn.classList.remove('active');
+            }
+        });
+    }
+    
+    // Start a new game
+    function startGame() {
         // Reset game state
+        resetGameState();
+        
+        // Update current theme display
+        updateThemeDisplay();
+        
+        // Hide start screen, show game screen
+        startScreen.style.display = 'none';
+        winScreen.style.display = 'none';
+        gameScreen.style.display = 'block';
+        
+        // Create and shuffle cards
+        createCards();
+        
+        // Render game board
+        renderGameBoard();
+        
+        // Start timer
+        startTimer();
+        
+        // Update progress
+        updateProgress();
+        
+        // Focus on game board for keyboard navigation
+        gameBoard.focus();
+    }
+    
+    // Reset game state
+    function resetGameState() {
+        const settings = difficultySettings[gameState.difficulty];
+        
         gameState.cards = [];
         gameState.flippedCards = [];
         gameState.matchedPairs = 0;
         gameState.moves = 0;
         gameState.time = 0;
+        gameState.isPaused = false;
         gameState.canFlip = true;
-        gameState.gameStarted = false;
-        gameState.firstCard = null;
-        gameState.secondCard = null;
-        gameState.lockBoard = false;
+        gameState.totalPairs = settings.pairs;
         
-        // Update UI
+        // Reset UI
         movesEl.textContent = '0';
-        matchesEl.textContent = '0';
+        scoreEl.textContent = '0';
         timerEl.textContent = '00:00';
-        timerEl.style.color = '#4361ee';
+        updateStars();
         
         // Clear any existing timer
         if (gameState.timerInterval) {
             clearInterval(gameState.timerInterval);
             gameState.timerInterval = null;
         }
+    }
+    
+    // Update theme display
+    function updateThemeDisplay() {
+        currentTheme.innerHTML = `
+            <i class="${themeDisplayIcons[gameState.theme]}"></i>
+            ${themeNames[gameState.theme]}
+        `;
+    }
+    
+    // Create cards for the current game
+    function createCards() {
+        const settings = difficultySettings[gameState.difficulty];
+        const icons = themeIcons[gameState.theme];
         
-        // Hide game over screen
-        gameOver.style.display = 'none';
-        
-        // Select random symbols for this game
-        const selectedSymbols = [];
-        while (selectedSymbols.length < gameState.totalPairs) {
-            const randomSymbol = cardSymbols[Math.floor(Math.random() * cardSymbols.length)];
-            if (!selectedSymbols.includes(randomSymbol)) {
-                selectedSymbols.push(randomSymbol);
+        // Get random icons for this game
+        const selectedIcons = [];
+        while (selectedIcons.length < settings.pairs) {
+            const randomIcon = icons[Math.floor(Math.random() * icons.length)];
+            if (!selectedIcons.includes(randomIcon)) {
+                selectedIcons.push(randomIcon);
             }
         }
         
         // Create pairs of cards
         gameState.cards = [];
-        selectedSymbols.forEach(symbol => {
-            const id = Date.now() + Math.random();
-            gameState.cards.push({ symbol, matched: false, id: id });
-            gameState.cards.push({ symbol, matched: false, id: id + 1 });
+        selectedIcons.forEach(icon => {
+            gameState.cards.push({ icon, matched: false, id: Math.random() });
+            gameState.cards.push({ icon, matched: false, id: Math.random() });
         });
         
-        // Shuffle cards using Fisher-Yates algorithm
-        shuffleCards(gameState.cards);
+        // Shuffle cards
+        shuffleArray(gameState.cards);
     }
     
     // Shuffle array using Fisher-Yates algorithm
-    function shuffleCards(array) {
+    function shuffleArray(array) {
         for (let i = array.length - 1; i > 0; i--) {
             const j = Math.floor(Math.random() * (i + 1));
             [array[i], array[j]] = [array[j], array[i]];
@@ -117,54 +252,42 @@ document.addEventListener('DOMContentLoaded', function() {
         return array;
     }
     
-    // Render game board with cards
+    // Render game board
     function renderGameBoard() {
+        const settings = difficultySettings[gameState.difficulty];
+        
         // Clear game board
         gameBoard.innerHTML = '';
+        
+        // Set grid layout
+        gameBoard.style.gridTemplateColumns = `repeat(${settings.cols}, 1fr)`;
+        gameBoard.style.gridTemplateRows = `repeat(${settings.rows}, 1fr)`;
         
         // Create card elements
         gameState.cards.forEach((card, index) => {
             const cardElement = document.createElement('div');
             cardElement.className = 'card';
             cardElement.dataset.index = index;
-            cardElement.dataset.symbol = card.symbol;
-            cardElement.dataset.id = card.id;
-            
-            // Set card content based on matched state
-            if (card.matched) {
-                cardElement.classList.add('flipped', 'matched');
-            }
+            cardElement.tabIndex = 0;
+            cardElement.setAttribute('aria-label', `Card ${index + 1}, click to flip`);
             
             cardElement.innerHTML = `
-                <div class="card-face card-front">
-                    <div class="card-content">${card.symbol}</div>
+                <div class="card-face card-front theme-${gameState.theme}">
+                    <div class="card-content">${card.icon}</div>
                 </div>
                 <div class="card-face card-back">
-                    <i class="fas fa-question"></i>
+                    <i class="fas fa-brain"></i>
                 </div>
             `;
             
-            // Add click event if card is not matched
-            if (!card.matched) {
-                cardElement.addEventListener('click', () => handleCardClick(index, cardElement));
-            }
+            // Add click event
+            cardElement.addEventListener('click', () => flipCard(index));
             
-            // Add hover effect
-            cardElement.addEventListener('mouseenter', () => {
-                if (!card.matched && !gameState.lockBoard && 
-                    !gameState.flippedCards.includes(index) && 
-                    cardElement !== gameState.firstCard && 
-                    cardElement !== gameState.secondCard) {
-                    cardElement.style.transform = 'scale(1.05)';
-                }
-            });
-            
-            cardElement.addEventListener('mouseleave', () => {
-                if (!card.matched && !gameState.lockBoard && 
-                    !gameState.flippedCards.includes(index) && 
-                    cardElement !== gameState.firstCard && 
-                    cardElement !== gameState.secondCard) {
-                    cardElement.style.transform = 'scale(1)';
+            // Add keyboard event
+            cardElement.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    flipCard(index);
                 }
             });
             
@@ -172,183 +295,160 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
     
-    // Handle card click
-    function handleCardClick(index, cardElement) {
-        // Prevent clicking if: board is locked, card is already matched, or card is already flipped
-        if (gameState.lockBoard || 
+    // Flip a card
+    function flipCard(index) {
+        // Don't flip if game is paused, card is already flipped/matched, or can't flip
+        if (gameState.isPaused || 
             gameState.cards[index].matched || 
             gameState.flippedCards.includes(index) || 
-            cardElement === gameState.firstCard) {
+            !gameState.canFlip) {
             return;
         }
         
-        // Start timer on first card flip if game hasn't started
-        if (!gameState.gameStarted) {
-            startTimer();
-            gameState.gameStarted = true;
-            updateGameStatus('Game started! Find matching pairs.');
+        // Don't flip more than 2 cards
+        if (gameState.flippedCards.length >= 2) {
+            return;
         }
         
-        // Play flip sound
-        playSound(audio.flip);
+        // Don't flip the same card twice
+        if (gameState.flippedCards.includes(index)) {
+            return;
+        }
         
-        // Flip the card
-        flipCard(index, cardElement);
-        
-        // Add to flipped cards array
+        // Add to flipped cards
         gameState.flippedCards.push(index);
         
-        // Store first and second card
-        if (!gameState.firstCard) {
-            gameState.firstCard = cardElement;
-            gameState.firstCard.dataset.index = index;
-            return;
-        }
-        
-        gameState.secondCard = cardElement;
-        gameState.secondCard.dataset.index = index;
-        
-        // Lock the board to prevent further clicks
-        gameState.lockBoard = true;
-        
-        // Increment moves
-        gameState.moves++;
-        movesEl.textContent = gameState.moves;
-        
-        // Check for match
-        checkForMatch();
-    }
-    
-    // Flip a card with animation
-    function flipCard(index, cardElement) {
+        // Flip the card
+        const cardElement = document.querySelector(`.card[data-index="${index}"]`);
         cardElement.classList.add('flipped');
         
-        // Add subtle bounce effect
-        cardElement.style.transform = 'rotateY(180deg) scale(1.1)';
-        setTimeout(() => {
-            cardElement.style.transform = 'rotateY(180deg) scale(1)';
-        }, 150);
-    }
-    
-    // Check if two flipped cards match
-    function checkForMatch() {
-        const isMatch = gameState.firstCard.dataset.symbol === gameState.secondCard.dataset.symbol;
+        // Play flip sound
+        playSound(flipSound);
         
-        if (isMatch) {
-            // Match found
-            handleMatch();
-        } else {
-            // No match
-            handleMismatch();
-        }
-    }
-    
-    // Handle matching cards
-    function handleMatch() {
-        // Play match sound
-        playSound(audio.match);
-        
-        // Get card indices
-        const firstIndex = parseInt(gameState.firstCard.dataset.index);
-        const secondIndex = parseInt(gameState.secondCard.dataset.index);
-        
-        // Mark cards as matched in game state
-        gameState.cards[firstIndex].matched = true;
-        gameState.cards[secondIndex].matched = true;
-        
-        // Update UI for matched cards
-        gameState.firstCard.classList.add('matched');
-        gameState.secondCard.classList.add('matched');
-        
-        // Add match celebration animation
-        gameState.firstCard.style.animation = 'match 0.5s ease';
-        gameState.secondCard.style.animation = 'match 0.5s ease';
-        
-        // Update match counter
-        gameState.matchedPairs++;
-        matchesEl.textContent = gameState.matchedPairs;
-        
-        // Update score color based on performance
-        updateScoreColor();
-        
-        // Check if game is complete
-        if (gameState.matchedPairs === gameState.totalPairs) {
-            setTimeout(() => endGame(), 800);
-        }
-        
-        // Reset for next turn
-        resetTurn();
-    }
-    
-    // Handle mismatched cards
-    function handleMismatch() {
-        // Play mismatch sound
-        playSound(audio.mismatch);
-        
-        // Add shake animation to mismatched cards
-        gameState.firstCard.style.animation = 'shake 0.5s ease';
-        gameState.secondCard.style.animation = 'shake 0.5s ease';
-        
-        // Flip cards back after delay
-        setTimeout(() => {
-            gameState.firstCard.classList.remove('flipped');
-            gameState.secondCard.classList.remove('flipped');
-            gameState.firstCard.style.animation = '';
-            gameState.secondCard.style.animation = '';
+        // Check for match if two cards are flipped
+        if (gameState.flippedCards.length === 2) {
+            gameState.canFlip = false;
+            gameState.moves++;
+            movesEl.textContent = gameState.moves;
             
-            // Add bounce back effect
-            gameState.firstCard.style.transform = 'scale(0.95)';
-            gameState.secondCard.style.transform = 'scale(0.95)';
-            setTimeout(() => {
-                gameState.firstCard.style.transform = 'scale(1)';
-                gameState.secondCard.style.transform = 'scale(1)';
-                resetTurn();
-            }, 150);
-        }, 1000);
-    }
-    
-    // Reset turn variables
-    function resetTurn() {
-        // Clear flipped cards array
-        gameState.flippedCards = [];
-        
-        // Reset first and second card references
-        gameState.firstCard = null;
-        gameState.secondCard = null;
-        
-        // Unlock the board
-        gameState.lockBoard = false;
-    }
-    
-    // Update score color based on moves
-    function updateScoreColor() {
-        const maxMoves = gameState.totalPairs * 3;
-        const movePercentage = (gameState.moves / maxMoves) * 100;
-        
-        if (movePercentage <= 50) {
-            movesEl.style.color = '#4CAF50'; // Green for good performance
-        } else if (movePercentage <= 75) {
-            movesEl.style.color = '#FF9800'; // Orange for average performance
-        } else {
-            movesEl.style.color = '#F44336'; // Red for poor performance
+            // Update stars based on moves
+            updateStars();
+            
+            // Check for match after a short delay
+            setTimeout(checkMatch, 800);
         }
     }
     
-    // Play sound
-    function playSound(sound) {
-        // Reset sound to beginning and play
-        sound.currentTime = 0;
-        sound.play().catch(e => {
-            // Silently handle autoplay restrictions
-            console.log("Audio play failed:", e);
+    // Check if flipped cards match
+    function checkMatch() {
+        const [index1, index2] = gameState.flippedCards;
+        const card1 = gameState.cards[index1];
+        const card2 = gameState.cards[index2];
+        
+        if (card1.icon === card2.icon) {
+            // Match found
+            card1.matched = true;
+            card2.matched = true;
+            gameState.matchedPairs++;
+            
+            // Mark cards as matched
+            document.querySelector(`.card[data-index="${index1}"]`).classList.add('matched');
+            document.querySelector(`.card[data-index="${index2}"]`).classList.add('matched');
+            
+            // Play match sound
+            playSound(matchSound);
+            
+            // Update progress
+            updateProgress();
+            
+            // Update score
+            updateScore();
+            
+            // Check if game is complete
+            if (gameState.matchedPairs === gameState.totalPairs) {
+                endGame();
+            }
+        } else {
+            // No match - flip cards back
+            const cardElement1 = document.querySelector(`.card[data-index="${index1}"]`);
+            const cardElement2 = document.querySelector(`.card[data-index="${index2}"]`);
+            
+            // Play mismatch sound
+            playSound(mismatchSound);
+            
+            // Add shake animation
+            cardElement1.classList.add('shake');
+            cardElement2.classList.add('shake');
+            
+            // Flip cards back after delay
+            setTimeout(() => {
+                cardElement1.classList.remove('flipped', 'shake');
+                cardElement2.classList.remove('flipped', 'shake');
+            }, 800);
+        }
+        
+        // Clear flipped cards and allow flipping again
+        gameState.flippedCards = [];
+        gameState.canFlip = true;
+    }
+    
+    // Update progress display
+    function updateProgress() {
+        progressText.textContent = `${gameState.matchedPairs}/${gameState.totalPairs} pairs`;
+        const progressPercent = (gameState.matchedPairs / gameState.totalPairs) * 100;
+        progressFill.style.width = `${progressPercent}%`;
+    }
+    
+    // Update stars based on moves
+    function updateStars() {
+        const settings = difficultySettings[gameState.difficulty];
+        let starCount = 3;
+        
+        // Determine star count based on moves
+        if (gameState.moves > settings.pairs * 2.5) {
+            starCount = 1;
+        } else if (gameState.moves > settings.pairs * 1.5) {
+            starCount = 2;
+        }
+        
+        // Update stars display
+        const stars = starsEl.querySelectorAll('.fa-star');
+        stars.forEach((star, index) => {
+            if (index < starCount) {
+                star.style.color = '#FFD700';
+                star.style.textShadow = '0 0 10px rgba(255, 215, 0, 0.7)';
+            } else {
+                star.style.color = '#ccc';
+                star.style.textShadow = 'none';
+            }
         });
+        
+        return starCount;
+    }
+    
+    // Update score
+    function updateScore() {
+        const settings = difficultySettings[gameState.difficulty];
+        
+        // Calculate score
+        const timeBonus = Math.max(0, settings.timeBonus - gameState.time * 10);
+        const moveBonus = Math.max(0, settings.moveBonus - gameState.moves);
+        const baseScore = timeBonus + moveBonus;
+        const finalScore = Math.floor(baseScore * settings.multiplier);
+        
+        // Update score display
+        scoreEl.textContent = finalScore;
+        
+        return finalScore;
     }
     
     // Start timer
     function startTimer() {
         gameState.timerInterval = setInterval(() => {
-            gameState.time++;
-            updateTimerDisplay();
+            if (!gameState.isPaused) {
+                gameState.time++;
+                updateTimerDisplay();
+            }
         }, 1000);
     }
     
@@ -363,13 +463,52 @@ document.addEventListener('DOMContentLoaded', function() {
             timerEl.style.color = '#F44336'; // Red for long time
         } else if (gameState.time > 60) {
             timerEl.style.color = '#FF9800'; // Orange for medium time
+        } else {
+            timerEl.style.color = '#4cc9f0'; // Blue for short time
         }
     }
     
-    // Update game status message
-    function updateGameStatus(message) {
-        // Optional: Add a status bar if needed
-        console.log(`Game Status: ${message}`);
+    // Toggle pause state
+    function togglePause() {
+        if (gameState.isPaused) {
+            resumeGame();
+        } else {
+            pauseGame();
+        }
+    }
+    
+    // Pause the game
+    function pauseGame() {
+        gameState.isPaused = true;
+        pauseBtn.innerHTML = '<i class="fas fa-play"></i>';
+        pauseBtn.setAttribute('aria-label', 'Resume game');
+        
+        // Show pause message
+        messageTitle.textContent = 'Game Paused';
+        messageText.textContent = 'Take a break! Click resume to continue.';
+        gameMessage.style.display = 'flex';
+    }
+    
+    // Resume the game
+    function resumeGame() {
+        gameState.isPaused = false;
+        pauseBtn.innerHTML = '<i class="fas fa-pause"></i>';
+        pauseBtn.setAttribute('aria-label', 'Pause game');
+        
+        // Hide pause message
+        gameMessage.style.display = 'none';
+    }
+    
+    // Restart the game
+    function restartGame() {
+        // Confirm restart
+        if (confirm('Are you sure you want to restart? Your current progress will be lost.')) {
+            resetGameState();
+            createCards();
+            renderGameBoard();
+            startTimer();
+            updateProgress();
+        }
     }
     
     // End the game
@@ -377,97 +516,176 @@ document.addEventListener('DOMContentLoaded', function() {
         // Stop timer
         clearInterval(gameState.timerInterval);
         
-        // Play win sound
-        playSound(audio.win);
+        // Calculate final score
+        const finalScore = updateScore();
+        const starCount = updateStars();
         
-        // Update final stats
-        finalTime.textContent = timerEl.textContent;
-        finalMoves.textContent = gameState.moves;
+        // Update win screen with stats
+        winTime.textContent = timerEl.textContent;
+        winMoves.textContent = gameState.moves;
+        winScore.textContent = finalScore;
         
-        // Calculate score
-        const score = calculateScore();
-        finalScore.textContent = score;
-        
-        // Determine performance message
-        const performance = getPerformanceMessage();
-        
-        // Update game over message
-        document.querySelector('.game-over-content p').textContent = performance;
-        
-        // Show game over screen with animation
-        gameOver.style.display = 'flex';
-        gameOver.style.animation = 'fadeIn 0.5s ease';
-        
-        // Add celebration effect to all matched cards
-        const matchedCards = document.querySelectorAll('.card.matched');
-        matchedCards.forEach((card, index) => {
-            setTimeout(() => {
-                card.style.animation = 'celebrate 0.5s ease';
-                setTimeout(() => {
-                    card.style.animation = '';
-                }, 500);
-            }, index * 100);
+        // Update stars on win screen
+        const winStarsElements = winStars.querySelectorAll('.fa-star');
+        winStarsElements.forEach((star, index) => {
+            if (index < starCount) {
+                star.style.color = '#FFD700';
+            } else {
+                star.style.color = '#ccc';
+            }
         });
-    }
-    
-    // Calculate final score
-    function calculateScore() {
-        // Base score calculation
-        const timeBonus = Math.max(0, 1000 - gameState.time * 5);
-        const moveBonus = Math.max(0, 500 - gameState.moves * 10);
-        const baseScore = timeBonus + moveBonus;
         
-        // Apply difficulty multiplier (based on moves efficiency)
-        const efficiency = gameState.moves / (gameState.totalPairs * 2);
-        const multiplier = efficiency < 1.5 ? 2 : efficiency < 2 ? 1.5 : 1;
-        
-        return Math.floor(baseScore * multiplier);
-    }
-    
-    // Get performance message based on score
-    function getPerformanceMessage() {
-        const score = calculateScore();
-        
-        if (score > 1500) {
-            return "Outstanding! You have a photographic memory! 🏆";
-        } else if (score > 1000) {
-            return "Excellent! Your memory skills are impressive! 🌟";
-        } else if (score > 500) {
-            return "Great job! You found all the matches! 👍";
+        // Set win message based on performance
+        let message = '';
+        if (starCount === 3) {
+            message = 'Outstanding! You have a photographic memory! 🏆';
+        } else if (starCount === 2) {
+            message = 'Great job! Your memory skills are impressive! 👍';
         } else {
-            return "Good effort! Keep practicing to improve! 💪";
+            message = 'Good effort! Keep practicing to improve your memory! 💪';
+        }
+        winMessage.textContent = message;
+        
+        // Check for best score
+        const isBestScore = checkAndSaveBestScore(finalScore, starCount);
+        
+        // Show best score notification if applicable
+        bestScoreNotification.style.display = isBestScore ? 'flex' : 'none';
+        
+        // Play win sound
+        playSound(winSound);
+        
+        // Show win screen after delay
+        setTimeout(() => {
+            gameScreen.style.display = 'none';
+            winScreen.style.display = 'block';
+        }, 1000);
+    }
+    
+    // Play again (same settings)
+    function playAgain() {
+        winScreen.style.display = 'none';
+        startGame();
+    }
+    
+    // Go back to start screen
+    function goToStartScreen() {
+        // Clear timer
+        if (gameState.timerInterval) {
+            clearInterval(gameState.timerInterval);
+            gameState.timerInterval = null;
+        }
+        
+        // Update best scores display
+        loadBestScores();
+        
+        // Show start screen
+        gameScreen.style.display = 'none';
+        winScreen.style.display = 'none';
+        startScreen.style.display = 'block';
+    }
+    
+    // Share score
+    function shareScore() {
+        const shareText = `I scored ${winScore.textContent} points in MindMatch Memory Game! 🧠\nTime: ${winTime.textContent} | Moves: ${winMoves.textContent}\nTry to beat my score!`;
+        
+        // Check if Web Share API is available
+        if (navigator.share) {
+            navigator.share({
+                title: 'My MindMatch Score',
+                text: shareText,
+                url: window.location.href
+            });
+        } else {
+            // Fallback: copy to clipboard
+            navigator.clipboard.writeText(shareText).then(() => {
+                alert('Score copied to clipboard! Share it with your friends.');
+            });
         }
     }
     
-    // Set up event listeners
-    function setupEventListeners() {
-        // Restart button
-        restartBtn.addEventListener('click', () => {
-            createCards();
-            renderGameBoard();
-            updateGameStatus('Game restarted! Click any card to start.');
-        });
+    // Handle keyboard shortcuts
+    function handleKeyboardShortcuts(e) {
+        // Don't trigger shortcuts when user is typing
+        if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') {
+            return;
+        }
         
-        // Play again button
-        playAgainBtn.addEventListener('click', () => {
-            createCards();
-            renderGameBoard();
-            updateGameStatus('New game started! Click any card to begin.');
-        });
-        
-        // Keyboard shortcuts
-        document.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape' && gameOver.style.display === 'flex') {
-                gameOver.style.display = 'none';
-                createCards();
-                renderGameBoard();
-            }
-            if (e.key === 'r' || e.key === 'R') {
-                if (e.ctrlKey) {
-                    createCards();
-                    renderGameBoard();
-                    updateGameStatus('Game restarted!');
+        switch(e.key) {
+            case 'Escape':
+                if (gameScreen.style.display === 'block') {
+                    togglePause();
                 }
+                break;
+            case 'r':
+            case 'R':
+                if (gameScreen.style.display === 'block' && e.ctrlKey) {
+                    restartGame();
+                }
+                break;
+        }
+    }
+    
+    // Play sound
+    function playSound(audioElement) {
+        // Clone the audio element to allow overlapping sounds
+        const sound = audioElement.cloneNode();
+        sound.volume = 0.5;
+        sound.play().catch(e => console.log("Audio play failed:", e));
+    }
+    
+    // Check and save best score
+    function checkAndSaveBestScore(score, stars) {
+        const key = `bestScore_${gameState.difficulty}`;
+        const currentBest = localStorage.getItem(key);
+        
+        if (!currentBest) {
+            // No best score yet, save current
+            const bestScoreData = {
+                score: score,
+                time: gameState.time,
+                moves: gameState.moves,
+                stars: stars,
+                date: new Date().toISOString()
+            };
+            localStorage.setItem(key, JSON.stringify(bestScoreData));
+            return true;
+        }
+        
+        const bestScore = JSON.parse(currentBest);
+        
+        // Compare scores (higher is better)
+        if (score > bestScore.score || (score === bestScore.score && gameState.time < bestScore.time)) {
+            // New best score
+            const bestScoreData = {
+                score: score,
+                time: gameState.time,
+                moves: gameState.moves,
+                stars: stars,
+                date: new Date().toISOString()
+            };
+            localStorage.setItem(key, JSON.stringify(bestScoreData));
+            return true;
+        }
+        
+        return false;
+    }
+    
+    // Load and display best scores
+    function loadBestScores() {
+        ['easy', 'medium', 'hard'].forEach(difficulty => {
+            const key = `bestScore_${difficulty}`;
+            const bestScore = localStorage.getItem(key);
+            const elementId = `${difficulty}BestScore`;
+            const element = document.getElementById(elementId);
+            
+            if (bestScore) {
+                const data = JSON.parse(bestScore);
+                const minutes = Math.floor(data.time / 60);
+                const seconds = data.time % 60;
+                element.textContent = `${data.moves} moves in ${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+            } else {
+                element.textContent = '-- moves in --:--';
             }
         });
     }
